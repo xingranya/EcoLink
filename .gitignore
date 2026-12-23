@@ -13,3 +13,9 @@ nul
 
 # 本地 Maven 缓存目录（避免误提交依赖）
 .m2repo/
+
+# 本地临时文件、macOS 图标与个人课程报告（避免误推公开仓库）
+tmp/
+web课设/
+web课设.zip
+Icon?

@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="前后端联合启动 (SakuraMall)" type="CompoundRunConfigurationType">
+    <toRun name="后端 · SakuraMall (Spring Boot)" type="SpringBootApplicationConfigurationType" />
+    <toRun name="前端 · SakuraMall (Vite Dev)" type="js.build_tools.npm" />
+    <method v="2" />
+  </configuration>
+</component>

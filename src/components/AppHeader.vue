@@ -1,130 +1,224 @@
-<template>
-  <header class="sticky top-0 z-50 w-full border-b border-primary/5 bg-white/90 backdrop-blur-xl">
-    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-      <div class="flex items-center gap-3">
-        <div class="flex size-10 items-center justify-center rounded-xl bg-primary text-white shadow-md shadow-primary/20">
-          <span class="material-symbols-outlined text-2xl">eco</span>
-        </div>
-        <RouterLink to="/" class="font-bold tracking-tight text-primary">
-          <span class="text-base sm:hidden">EcoLink</span>
-          <span class="hidden text-xl sm:inline">EcoLink · 绿色生态</span>
-        </RouterLink>
-      </div>
-
-      <nav class="hidden items-center gap-1 md:flex">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="rounded-lg px-3 py-1.5 text-sm font-semibold transition-all"
-          :class="linkClass(item.to)"
-        >
-          {{ item.label }}
-        </RouterLink>
-      </nav>
-
-      <div class="flex items-center gap-2 sm:gap-3">
-        <RouterLink
-          v-if="auth.isAdmin"
-          to="/admin/dashboard"
-          class="hidden items-center gap-1 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/20 lg:inline-flex"
-        >
-          <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
-          后台
-        </RouterLink>
-
-        <RouterLink to="/cart" class="relative rounded-xl p-2 transition-colors hover:bg-primary/10" aria-label="购物车">
-          <span class="material-symbols-outlined">shopping_cart</span>
-          <span
-            v-if="cart.totalCount"
-            class="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white shadow-sm"
-          >
-            {{ cart.totalCount > 99 ? '99+' : cart.totalCount }}
-          </span>
-        </RouterLink>
-
-        <RouterLink
-          :to="auth.isLogin ? '/profile' : '/login'"
-          class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border-2 border-primary/20 bg-primary/10 text-primary transition-all hover:border-primary/40 hover:bg-primary/20"
-          :aria-label="auth.isLogin ? '个人中心' : '去登录'"
-        >
-          <span class="material-symbols-outlined text-lg">{{ auth.isLogin ? 'person' : 'login' }}</span>
-        </RouterLink>
-
-        <button v-if="auth.isLogin" class="hidden rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/20 sm:block" @click="logout">
-          退出
-        </button>
-
-        <button class="rounded p-1 text-primary md:hidden" @click="mobileOpen = !mobileOpen">
-          <span class="material-symbols-outlined">{{ mobileOpen ? 'close' : 'menu' }}</span>
-        </button>
-      </div>
-    </div>
-
-    <nav v-if="mobileOpen" class="border-t border-primary/10 bg-white px-4 py-3 md:hidden">
-      <div class="grid grid-cols-2 gap-2">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="rounded-lg px-3 py-2 text-sm font-medium"
-          :class="linkClass(item.to)"
-          @click="mobileOpen = false"
-        >
-          {{ item.label }}
-        </RouterLink>
-        <RouterLink
-          v-if="auth.isAdmin"
-          to="/admin/dashboard"
-          class="rounded-lg bg-primary/10 px-3 py-2 text-sm font-bold text-primary"
-          @click="mobileOpen = false"
-        >
-          进入后台
-        </RouterLink>
-      </div>
-    </nav>
-  </header>
-</template>
-
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { computed, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  Search,
+  ShoppingBag,
+  User,
+  Package,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Flower2,
+} from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import ThemeToggle from '@/components/ThemeToggle.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
+import { useToastStore } from '@/stores/toast';
+import { resolveAssetUrl } from '@/api/http';
 
+const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
 const cart = useCartStore();
-const router = useRouter();
-const route = useRoute();
+const toast = useToastStore();
+
+const keyword = ref('');
 const mobileOpen = ref(false);
-const navItems = [
-  { to: '/', label: '首页' },
-  { to: '/search', label: '全部分类' },
-  { to: '/orders', label: '我的订单' },
-  { to: '/profile', label: '会员中心' },
+
+const navLinks = [
+  { label: '首页', to: { path: '/' }, match: () => route.path === '/' },
+  { label: '正版游戏', to: { path: '/search', query: { productType: 'GAME' } }, match: () => route.path === '/search' && route.query.productType === 'GAME' },
+  { label: '正版番剧', to: { path: '/search', query: { productType: 'ANIME' } }, match: () => route.path === '/search' && route.query.productType === 'ANIME' },
+  { label: '精选周边', to: { path: '/search', query: { productType: 'MERCH' } }, match: () => route.path === '/search' && route.query.productType === 'MERCH' },
+  { label: '全部馆藏', to: { path: '/search' }, match: () => route.path === '/search' && !route.query.productType },
 ];
 
-function linkClass(path: string) {
-  const active = route.path.startsWith(path) && (path !== '/' || route.path === '/');
-  return active ? 'bg-primary/10 text-primary font-bold' : 'text-slate-700';
+const userInitial = computed(() => (auth.user?.nickname || auth.user?.username || 'S').slice(0, 1).toUpperCase());
+
+function handleSearch() {
+  const q = keyword.value.trim();
+  router.push(q ? { path: '/search', query: { keyword: q } } : { path: '/search' });
+  mobileOpen.value = false;
 }
 
-function logout() {
+function handleLogout() {
   auth.clearSession();
   cart.clear();
-  router.push('/login');
+  toast.info('已退出当前账号');
+  router.push('/');
 }
-
-onMounted(() => {
-  if (auth.isLogin) {
-    cart.reload().catch(() => undefined);
-  }
-});
-
-watch(
-  () => route.path,
-  () => {
-    mobileOpen.value = false;
-  },
-);
 </script>
+
+<template>
+  <header class="sticky top-0 z-40 border-b border-border/80 bg-background/88 backdrop-blur-md">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <!-- 品牌标识与导航 -->
+      <div class="flex items-center gap-6 lg:gap-8">
+        <RouterLink to="/" class="flex items-center gap-2.5 shrink-0 group">
+          <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Flower2 class="size-4" />
+          </span>
+          <div class="flex flex-col leading-none">
+            <span class="font-serif text-base font-semibold tracking-tight text-foreground">樱绘阁</span>
+            <span class="text-[11px] text-muted-foreground">SakuraMall</span>
+          </div>
+        </RouterLink>
+
+        <nav class="hidden md:flex items-center gap-1" aria-label="主导航">
+          <RouterLink
+            v-for="item in navLinks"
+            :key="item.label"
+            :to="item.to"
+            class="rounded-md px-3 py-1.5 text-sm transition-colors"
+            :class="
+              item.match()
+                ? 'bg-secondary text-primary font-medium'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+            "
+          >
+            {{ item.label }}
+          </RouterLink>
+        </nav>
+      </div>
+
+      <!-- 搜索与工具栏 -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <form class="hidden lg:flex items-center relative w-56 xl:w-64" @submit.prevent="handleSearch">
+          <Search class="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+          <Input
+            v-model="keyword"
+            type="search"
+            placeholder="搜索游戏、番剧或作品名"
+            class="h-9 pl-9 pr-3 bg-card/80 text-sm"
+            aria-label="搜索商品"
+          />
+        </form>
+
+        <ThemeToggle />
+
+        <RouterLink to="/cart" aria-label="购物车" class="relative">
+          <Button variant="ghost" size="icon">
+            <ShoppingBag class="size-4" />
+          </Button>
+          <Badge
+            v-if="auth.isLogin && cart.totalCount > 0"
+            class="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] tabular-nums"
+          >
+            {{ cart.totalCount > 99 ? '99+' : cart.totalCount }}
+          </Badge>
+        </RouterLink>
+
+        <template v-if="auth.isLogin">
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button variant="ghost" class="h-9 gap-2 px-2">
+                <Avatar class="size-7 border border-border">
+                  <AvatarImage v-if="auth.user?.avatar" :src="resolveAssetUrl(auth.user.avatar)" :alt="auth.user?.nickname" />
+                  <AvatarFallback class="bg-secondary text-primary text-xs font-medium">{{ userInitial }}</AvatarFallback>
+                </Avatar>
+                <span class="hidden sm:inline max-w-24 truncate text-sm font-medium">
+                  {{ auth.user?.nickname || auth.user?.username }}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-48">
+              <DropdownMenuLabel class="font-normal">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-sm font-medium text-foreground truncate">{{ auth.user?.nickname }}</span>
+                  <span class="text-xs text-muted-foreground truncate">@{{ auth.user?.username }}</span>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuItem @click="router.push('/profile')">
+                  <User class="size-4 mr-2" />
+                  <span>个人中心</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem @click="router.push('/orders')">
+                  <Package class="size-4 mr-2" />
+                  <span>我的订单</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem @click="router.push({ path: '/profile', query: { tab: 'codes' } })">
+                  <KeyRound class="size-4 mr-2" />
+                  <span>我的激活码库</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem v-if="auth.isAdmin" @click="router.push('/admin/dashboard')">
+                  <LayoutDashboard class="size-4 mr-2 text-primary" />
+                  <span class="text-primary font-medium">进入管理后台</span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem @click="handleLogout" class="text-destructive focus:text-destructive">
+                <LogOut class="size-4 mr-2" />
+                <span>退出登录</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </template>
+
+        <template v-else>
+          <RouterLink to="/login" class="hidden sm:inline-flex">
+            <Button variant="ghost" size="sm">登录</Button>
+          </RouterLink>
+          <RouterLink to="/register">
+            <Button size="sm">注册</Button>
+          </RouterLink>
+        </template>
+
+        <!-- 移动端抽屉导航 -->
+        <Sheet v-model:open="mobileOpen">
+          <SheetTrigger as-child>
+            <Button variant="ghost" size="icon" class="md:hidden" aria-label="打开菜单">
+              <Menu class="size-4" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" class="w-72">
+            <SheetHeader>
+              <SheetTitle class="font-serif">樱绘阁 · SakuraMall</SheetTitle>
+            </SheetHeader>
+            <div class="mt-5 flex flex-col gap-4">
+              <form class="flex items-center gap-2" @submit.prevent="handleSearch">
+                <Input v-model="keyword" placeholder="搜索作品或商品" class="h-9" />
+                <Button type="submit" size="sm">搜索</Button>
+              </form>
+              <div class="flex flex-col gap-1">
+                <RouterLink
+                  v-for="item in navLinks"
+                  :key="item.label"
+                  :to="item.to"
+                  class="rounded-md px-3 py-2 text-sm transition-colors"
+                  :class="item.match() ? 'bg-secondary text-primary font-medium' : 'text-foreground hover:bg-muted'"
+                  @click="mobileOpen = false"
+                >
+                  {{ item.label }}
+                </RouterLink>
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </div>
+  </header>
+</template>

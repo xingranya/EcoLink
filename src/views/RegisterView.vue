@@ -1,102 +1,192 @@
-<template>
-  <div class="flex min-h-screen">
-    <div class="relative hidden w-1/2 overflow-hidden lg:block">
-      <img
-        class="h-full w-full object-cover"
-        src="https://img1.tucang.cc/api/image/show/5195d2cb08996239e9829edb4c9579a9"
-        alt="生态有机农场"
-        loading="eager"
-      />
-      <div class="absolute inset-0 bg-gradient-to-br from-primary/80 via-primary/50 to-transparent"></div>
-      <div class="absolute inset-0 flex flex-col justify-end p-12">
-        <h2 class="mb-4 text-5xl font-black leading-tight text-white">加入绿色生活</h2>
-        <p class="max-w-md text-lg leading-relaxed text-white/80">成为 EcoLink 会员，享受田间直送的新鲜有机食材，开启健康生活新篇章。</p>
-      </div>
-    </div>
-
-    <div class="flex w-full items-center justify-center bg-white px-6 py-12 lg:w-1/2">
-      <div class="w-full max-w-md">
-        <div class="mb-8 flex items-center gap-3">
-          <div class="flex size-10 items-center justify-center rounded-xl bg-primary text-white">
-            <span class="material-symbols-outlined">eco</span>
-          </div>
-          <span class="text-xl font-bold text-primary">EcoLink</span>
-        </div>
-
-        <h1 class="mb-2 text-3xl font-black text-slate-900">创建账号</h1>
-        <p class="mb-8 text-sm text-slate-500">注册成为会员，享受专属优惠</p>
-
-        <form class="space-y-4" @submit.prevent="submit">
-          <label class="block">
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">用户名</span>
-            <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">person</span>
-              <input v-model.trim="form.username" required minlength="4" placeholder="请输入用户名" class="input-control !pl-10" aria-label="注册用户名" />
-            </div>
-          </label>
-          <label class="block">
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">密码</span>
-            <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">lock</span>
-              <input v-model.trim="form.password" required type="password" minlength="6" placeholder="请输入密码（至少6位）" class="input-control !pl-10" aria-label="注册密码" />
-            </div>
-          </label>
-          <label class="block">
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">昵称</span>
-            <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">badge</span>
-              <input v-model.trim="form.nickname" required placeholder="您的昵称" class="input-control !pl-10" aria-label="昵称" />
-            </div>
-          </label>
-          <label class="block">
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">手机号 <span class="font-normal text-slate-400">（可选）</span></span>
-            <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">phone_iphone</span>
-              <input v-model.trim="form.phone" placeholder="请输入手机号" class="input-control !pl-10" aria-label="手机号" />
-            </div>
-          </label>
-          <p v-if="errorMessage" role="alert" class="rounded-xl bg-red-50 px-4 py-2.5 text-xs text-red-600">{{ errorMessage }}</p>
-          <button class="btn btn-primary w-full !py-3 text-base" :disabled="loading">
-            {{ loading ? '注册中...' : '注册并登录' }}
-            <span v-if="!loading" class="material-symbols-outlined text-lg">arrow_forward</span>
-          </button>
-        </form>
-
-        <p class="mt-6 text-center text-sm text-slate-500">
-          已有账号?
-          <RouterLink to="/login" class="font-bold text-primary hover:underline">立即登录</RouterLink>
-        </p>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { ArrowLeft, Flower2, UserPlus } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import ThemeToggle from '@/components/ThemeToggle.vue';
 import { useAuthStore } from '@/stores/auth';
+import { useCartStore } from '@/stores/cart';
+import { useToastStore } from '@/stores/toast';
 
+const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const cart = useCartStore();
+const toast = useToastStore();
+
+const submitting = ref(false);
+const errorMessage = ref('');
 const form = reactive({
   username: '',
-  password: '',
   nickname: '',
+  password: '',
+  confirmPassword: '',
+  email: '',
   phone: '',
 });
-const loading = ref(false);
-const errorMessage = ref('');
 
-async function submit() {
+async function handleSubmit() {
   errorMessage.value = '';
-  loading.value = true;
+  const username = form.username.trim();
+  const nickname = form.nickname.trim();
+
+  if (username.length < 3) {
+    errorMessage.value = '用户名长度不能少于 3 个字符';
+    return;
+  }
+  if (!nickname) {
+    errorMessage.value = '请填写显示昵称';
+    return;
+  }
+  if (form.password.length < 6) {
+    errorMessage.value = '密码长度不能少于 6 位';
+    return;
+  }
+  if (form.password !== form.confirmPassword) {
+    errorMessage.value = '两次输入的密码不一致';
+    return;
+  }
+
+  submitting.value = true;
   try {
-    await auth.register(form);
-    router.replace('/');
-  } catch (error) {
-    errorMessage.value = (error as Error).message;
+    const user = await auth.register({
+      username,
+      nickname,
+      password: form.password,
+      email: form.email.trim() || undefined,
+      phone: form.phone.trim() || undefined,
+    });
+    await cart.reload().catch(() => {});
+    toast.success(`注册成功，欢迎来到樱绘阁，${user.nickname || user.username}`);
+
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+      ? route.query.redirect
+      : '/';
+    router.replace(redirect);
+  } catch (err: any) {
+    errorMessage.value = err?.message || '注册失败，请检查填写内容';
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 }
 </script>
+
+<template>
+  <div class="bg-sakura-paper flex min-h-screen flex-col">
+    <!-- 顶部栏 -->
+    <header class="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
+      <RouterLink to="/" class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <ArrowLeft class="size-4" />
+        <span>返回樱绘阁首页</span>
+      </RouterLink>
+      <ThemeToggle />
+    </header>
+
+    <!-- 居中注册卡片 -->
+    <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pb-12 pt-4">
+      <Card class="border-border/85 bg-card shadow-sm">
+        <CardHeader class="flex flex-col items-center gap-2 pb-4 text-center">
+          <span class="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <Flower2 class="size-5" />
+          </span>
+          <CardTitle class="font-serif text-2xl">创建樱绘阁账号</CardTitle>
+          <CardDescription>注册完成后自动登录，立即开启正版动漫馆藏收藏</CardDescription>
+        </CardHeader>
+
+        <CardContent class="flex flex-col gap-5">
+          <form class="flex flex-col gap-3.5" @submit.prevent="handleSubmit">
+            <div class="grid gap-3.5 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                <Label for="reg-username">用户名</Label>
+                <Input
+                  id="reg-username"
+                  v-model="form.username"
+                  autocomplete="username"
+                  placeholder="3 位以上字母或数字"
+                  required
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <Label for="reg-nickname">昵称</Label>
+                <Input
+                  id="reg-nickname"
+                  v-model="form.nickname"
+                  placeholder="站内展示名称"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <Label for="reg-password">登录密码</Label>
+              <Input
+                id="reg-password"
+                v-model="form.password"
+                type="password"
+                autocomplete="new-password"
+                placeholder="至少 6 位字符"
+                required
+              />
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <Label for="reg-confirm-password">确认密码</Label>
+              <Input
+                id="reg-confirm-password"
+                v-model="form.confirmPassword"
+                type="password"
+                autocomplete="new-password"
+                placeholder="再次输入登录密码"
+                required
+              />
+            </div>
+
+            <div class="grid gap-3.5 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                <Label for="reg-email">邮箱（选填）</Label>
+                <Input
+                  id="reg-email"
+                  v-model="form.email"
+                  type="email"
+                  placeholder="name@example.com"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <Label for="reg-phone">手机号（选填）</Label>
+                <Input
+                  id="reg-phone"
+                  v-model="form.phone"
+                  placeholder="11 位手机号"
+                />
+              </div>
+            </div>
+
+            <p v-if="errorMessage" class="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {{ errorMessage }}
+            </p>
+
+            <Button type="submit" size="lg" class="mt-1 w-full gap-2" :disabled="submitting">
+              <UserPlus class="size-4" />
+              <span>{{ submitting ? '注册中...' : '注册并自动登录' }}</span>
+            </Button>
+          </form>
+
+          <p class="text-center text-xs text-muted-foreground">
+            已有账号？
+            <RouterLink
+              :to="{ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : undefined }"
+              class="font-medium text-primary hover:underline"
+            >
+              返回登录
+            </RouterLink>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  </div>
+</template>

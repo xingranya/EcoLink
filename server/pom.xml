@@ -9,11 +9,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.ecolink</groupId>
-    <artifactId>server</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
-    <name>ecolink-server</name>
-    <description>EcoLink Spring Boot backend</description>
+    <groupId>com.sakuramall</groupId>
+    <artifactId>sakura-server</artifactId>
+    <version>1.0.0</version>
+    <name>sakuramall-server</name>
+    <description>樱绘阁 SakuraMall Spring Boot 3 动漫商城管理系统后端</description>
 
     <properties>
         <java.version>17</java.version>

@@ -1,263 +1,765 @@
-<template>
-  <div class="admin-page">
-    <div class="form-layout">
-      <section class="form-card">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">{{ isEdit ? '商品编辑' : '新品录入' }}</p>
-            <h3>{{ isEdit ? '编辑商品信息' : '创建新商品' }}</h3>
-          </div>
-          <RouterLink to="/admin/products" class="btn-cancel">返回列表</RouterLink>
-        </div>
-
-        <form @submit.prevent="handleSubmit" class="form-body">
-          <div class="form-row">
-            <label>商品名称 <span class="required">*</span></label>
-            <input v-model.trim="form.name" class="input" required />
-          </div>
-
-          <div class="form-grid">
-            <div class="form-row">
-              <label>分类 <span class="required">*</span></label>
-              <select v-model="form.categoryId" class="input" required>
-                <option :value="null" disabled>请选择分类</option>
-                <option v-for="item in categories" :key="item.id" :value="item.id">{{ item.name }}</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label>状态</label>
-              <select v-model="form.status" class="input">
-                <option value="ON_SALE">在售</option>
-                <option value="OFF_SALE">下架</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label>副标题</label>
-            <input v-model.trim="form.subtitle" class="input" placeholder="可选，用于强调卖点" />
-          </div>
-
-          <div class="form-grid">
-            <div class="form-row">
-              <label>价格 <span class="required">*</span></label>
-              <input v-model.number="form.price" type="number" step="0.01" min="0" class="input" required />
-            </div>
-            <div class="form-row">
-              <label>库存</label>
-              <input v-model.number="form.stock" type="number" min="0" class="input" />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label>主图 URL</label>
-            <input v-model.trim="form.mainImage" class="input" placeholder="https://example.com/image.jpg" />
-          </div>
-
-          <div class="form-row">
-            <label>商品详情</label>
-            <textarea v-model.trim="form.detail" class="input textarea" rows="6" placeholder="填写产地、规格、配送说明等信息"></textarea>
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" class="btn-primary" :disabled="loading || !form.categoryId">
-              {{ loading ? '保存中...' : '保存商品' }}
-            </button>
-            <RouterLink to="/admin/products" class="btn-cancel">取消</RouterLink>
-          </div>
-        </form>
-      </section>
-
-      <aside class="preview-card">
-        <p class="eyebrow">实时预览</p>
-        <article class="preview-box">
-          <img :src="form.mainImage || fallbackImage" :alt="form.name || '商品预览'" class="preview-image" />
-          <div class="preview-copy">
-            <p class="preview-badge">{{ form.status === 'ON_SALE' ? '在售中' : '待上架' }}</p>
-            <h4>{{ form.name || '商品名称' }}</h4>
-            <p class="preview-subtitle">{{ form.subtitle || '这里会显示商品副标题' }}</p>
-            <div class="preview-meta">
-              <strong>¥{{ Number(form.price || 0).toFixed(2) }}</strong>
-              <span>库存 {{ form.stock || 0 }}</span>
-            </div>
-            <p class="preview-detail">{{ form.detail || '详情文案将在这里展示，建议补充产地、规格、保存方式和配送说明。' }}</p>
-          </div>
-        </article>
-      </aside>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { useRoute, useRouter, RouterLink } from 'vue-router';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import {
+  ArrowLeft,
+  ImagePlus,
+  Loader2,
+  Plus,
+  Save,
+  Upload,
+  X,
+} from 'lucide-vue-next';
 import { adminApi } from '@/api/admin';
-import type { Category } from '@/types/api';
+import { resolveAssetUrl } from '@/api/http';
+import { useToastStore } from '@/stores/toast';
+import type {
+  Category,
+  DeliveryType,
+  ProductStatus,
+  ProductType,
+} from '@/types/api';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 
-const fallbackImage = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80';
+interface SpecFieldConfig {
+  key: string;
+  label: string;
+  placeholder: string;
+}
+
+const SPEC_FIELDS_BY_TYPE: Record<ProductType, SpecFieldConfig[]> = {
+  GAME: [
+    { key: 'platform', label: '运行平台', placeholder: '例如：Steam / Switch / PS5' },
+    { key: 'publisher', label: '发行商', placeholder: '例如：Aniplex / ATLUS / Type-Moon' },
+    { key: 'edition', label: '版本内容', placeholder: '例如：豪华数字版（含季票与原声集）' },
+    { key: 'language', label: '支持语言', placeholder: '例如：简体中文 / 日语配音' },
+    { key: 'region', label: '激活区域', placeholder: '例如：国区 / 全球通用' },
+  ],
+  ANIME: [
+    { key: 'studio', label: '制作公司', placeholder: '例如：京都动画 / CloverWorks / ufotable' },
+    { key: 'episodes', label: '集数规格', placeholder: '例如：全 12 话 + OVA 特典' },
+    { key: 'format', label: '发行媒介', placeholder: '例如：4K Blu-ray 典藏盒装 / 数字高清' },
+    { key: 'releaseYear', label: '发行年份', placeholder: '例如：2025' },
+    { key: 'audio', label: '音轨字幕', placeholder: '例如：日语原声 · 简繁双语字幕' },
+  ],
+  MERCH: [
+    { key: 'brand', label: '出品品牌', placeholder: '例如：Good Smile Company / Alter' },
+    { key: 'scale', label: '规格尺寸', placeholder: '例如：1/7 比例，全高约 240mm' },
+    { key: 'material', label: '材质工艺', placeholder: '例如：PVC & ABS 涂装完成品' },
+    { key: 'stockType', label: '现货状态', placeholder: '例如：全新现货 / 限量特典版' },
+  ],
+};
+
 const route = useRoute();
 const router = useRouter();
-const isEdit = computed(() => Boolean(route.params.id));
-const loading = ref(false);
-const categories = ref<Category[]>([]);
+const toast = useToastStore();
 
-const form = ref({
-  categoryId: null as number | null,
-  name: '',
-  subtitle: '',
-  price: 0,
-  stock: 0,
-  mainImage: '',
-  detail: '',
-  status: 'ON_SALE',
+const editId = computed<number | null>(() => {
+  const raw = route.params.id;
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 });
 
-async function loadCategories() {
-  categories.value = await adminApi.categoryList();
-}
+const isEditMode = computed(() => editId.value !== null);
 
-async function loadProduct() {
-  if (!isEdit.value) return;
-  const product = await adminApi.productDetail(Number(route.params.id));
-  form.value = {
-    categoryId: product.category?.id || product.categoryId,
-    name: product.name,
-    subtitle: product.subtitle || '',
-    price: Number(product.price || 0),
-    stock: Number(product.stock || 0),
-    mainImage: product.mainImage || '',
-    detail: product.detail || '',
-    status: product.status || 'ON_SALE',
-  };
-}
+const loading = ref(true);
+const submitting = ref(false);
+const uploadingCover = ref(false);
+const uploadingGallery = ref(false);
+const initializing = ref(false);
 
-async function handleSubmit() {
-  loading.value = true;
-  try {
-    if (isEdit.value) {
-      await adminApi.productUpdate(Number(route.params.id), form.value);
-    } else {
-      await adminApi.productCreate(form.value);
+const categories = ref<Category[]>([]);
+const coverFileInput = ref<HTMLInputElement | null>(null);
+const galleryFileInput = ref<HTMLInputElement | null>(null);
+const newGalleryUrl = ref('');
+
+const form = reactive({
+  name: '',
+  subtitle: '',
+  productType: 'GAME' as ProductType,
+  categoryId: '',
+  deliveryType: 'DIGITAL' as DeliveryType,
+  ipSeries: '',
+  price: '',
+  originalPrice: '',
+  stock: '100',
+  mainImage: '',
+  images: [] as string[],
+  detail: '',
+  isFeatured: false,
+  onSale: true,
+});
+
+const specMeta = reactive<Record<string, string>>({
+  platform: '',
+  publisher: '',
+  edition: '',
+  language: '',
+  region: '',
+  studio: '',
+  episodes: '',
+  format: '',
+  releaseYear: '',
+  audio: '',
+  brand: '',
+  scale: '',
+  material: '',
+  stockType: '',
+});
+
+const currentSpecFields = computed(() => SPEC_FIELDS_BY_TYPE[form.productType]);
+
+const availableCategories = computed(() => {
+  const matched = categories.value.filter((c) => c.productType === form.productType);
+  return matched.length ? matched : categories.value;
+});
+
+watch(
+  () => form.productType,
+  (nextType) => {
+    if (initializing.value) return;
+    const matched = categories.value.filter((c) => c.productType === nextType);
+    const currentValid = matched.some((c) => String(c.id) === form.categoryId);
+    if (!currentValid) {
+      form.categoryId = matched.length ? String(matched[0].id) : '';
     }
-    router.push('/admin/products');
+    if (!isEditMode.value) {
+      form.deliveryType = nextType === 'MERCH' ? 'PHYSICAL' : 'DIGITAL';
+    }
+  },
+);
+
+function parseSpecMetaInput(raw: Record<string, string> | string | null | undefined) {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return raw;
+}
+
+async function initForm() {
+  loading.value = true;
+  initializing.value = true;
+  try {
+    categories.value = await adminApi.categoryList();
+    if (editId.value) {
+      const detail = await adminApi.productDetail(editId.value);
+      form.name = detail.name || '';
+      form.subtitle = detail.subtitle || '';
+      form.productType = detail.productType || 'GAME';
+      form.categoryId = detail.categoryId ? String(detail.categoryId) : '';
+      form.deliveryType = detail.deliveryType || 'PHYSICAL';
+      form.ipSeries = detail.ipSeries || '';
+      form.price = String(detail.price ?? '');
+      form.originalPrice = detail.originalPrice != null ? String(detail.originalPrice) : '';
+      form.stock = String(detail.stock ?? 0);
+      form.mainImage = detail.mainImage || '';
+      form.images = Array.isArray(detail.images) ? [...detail.images] : [];
+      form.detail = detail.detail || '';
+      form.isFeatured = Boolean(detail.isFeatured);
+      form.onSale = detail.status !== 'OFF_SALE';
+
+      const parsedMeta = parseSpecMetaInput(detail.specMeta);
+      Object.keys(specMeta).forEach((k) => {
+        specMeta[k] = parsedMeta[k] ?? '';
+      });
+    } else {
+      const initialCat = categories.value.find((c) => c.productType === form.productType) || categories.value[0];
+      if (initialCat) {
+        form.categoryId = String(initialCat.id);
+      }
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '加载商品表单数据失败');
   } finally {
+    initializing.value = false;
     loading.value = false;
   }
 }
 
-onMounted(async () => {
-  await loadCategories();
-  await loadProduct();
+function triggerCoverUpload() {
+  coverFileInput.value?.click();
+}
+
+function triggerGalleryUpload() {
+  galleryFileInput.value?.click();
+}
+
+async function handleCoverFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  uploadingCover.value = true;
+  try {
+    const res = await adminApi.uploadImage(file);
+    form.mainImage = res.url;
+    if (!form.images.includes(res.url)) {
+      form.images.unshift(res.url);
+    }
+    toast.success('封面图上传成功');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '封面图上传失败');
+  } finally {
+    uploadingCover.value = false;
+  }
+}
+
+async function handleGalleryFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  uploadingGallery.value = true;
+  try {
+    const res = await adminApi.uploadImage(file);
+    if (!form.images.includes(res.url)) {
+      form.images.push(res.url);
+    }
+    if (!form.mainImage) {
+      form.mainImage = res.url;
+    }
+    toast.success('详情图已上传并加入图集');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '详情图上传失败');
+  } finally {
+    uploadingGallery.value = false;
+  }
+}
+
+function addGalleryUrl() {
+  const trimmed = newGalleryUrl.value.trim();
+  if (!trimmed) return;
+  if (form.images.includes(trimmed)) {
+    toast.warning('该图片地址已在图集中');
+    return;
+  }
+  form.images.push(trimmed);
+  if (!form.mainImage) {
+    form.mainImage = trimmed;
+  }
+  newGalleryUrl.value = '';
+}
+
+function removeGalleryImage(index: number) {
+  form.images.splice(index, 1);
+}
+
+function setAsCover(url: string) {
+  form.mainImage = url;
+  toast.info('已将该图设为商品封面');
+}
+
+function buildSpecMetaPayload(): Record<string, string> {
+  const payload: Record<string, string> = {};
+  for (const field of currentSpecFields.value) {
+    const val = (specMeta[field.key] || '').trim();
+    if (val) {
+      payload[field.key] = val;
+    }
+  }
+  return payload;
+}
+
+async function handleSubmit() {
+  const name = form.name.trim();
+  if (!name) {
+    toast.warning('请填写商品名称');
+    return;
+  }
+  const categoryId = Number(form.categoryId);
+  if (!categoryId) {
+    toast.warning('请选择商品所属二级分类');
+    return;
+  }
+  const price = Number(form.price);
+  if (!Number.isFinite(price) || price <= 0) {
+    toast.warning('请填写有效的商品售价（需大于 0）');
+    return;
+  }
+  const stock = Number(form.stock);
+  if (!Number.isInteger(stock) || stock < 0) {
+    toast.warning('请填写有效的库存数量（非负整数）');
+    return;
+  }
+  const originalPriceRaw = form.originalPrice.trim();
+  const originalPrice = originalPriceRaw ? Number(originalPriceRaw) : null;
+  if (originalPrice !== null && (!Number.isFinite(originalPrice) || originalPrice <= 0)) {
+    toast.warning('原价格式不正确');
+    return;
+  }
+
+  const mainImage = form.mainImage.trim();
+  const images = form.images.map((item) => item.trim()).filter(Boolean);
+  if (mainImage && !images.includes(mainImage)) {
+    images.unshift(mainImage);
+  }
+
+  const payload = {
+    name,
+    subtitle: form.subtitle.trim() || undefined,
+    productType: form.productType,
+    categoryId,
+    deliveryType: form.deliveryType,
+    ipSeries: form.ipSeries.trim() || undefined,
+    price,
+    originalPrice,
+    stock,
+    mainImage: mainImage || undefined,
+    images,
+    detail: form.detail.trim() || undefined,
+    specMeta: buildSpecMetaPayload(),
+    isFeatured: form.isFeatured,
+    status: (form.onSale ? 'ON_SALE' : 'OFF_SALE') as ProductStatus,
+  };
+
+  submitting.value = true;
+  try {
+    if (editId.value) {
+      await adminApi.productUpdate(editId.value, payload);
+      toast.success('商品信息已更新');
+    } else {
+      await adminApi.productCreate(payload);
+      toast.success('新商品已创建成功');
+    }
+    router.push('/admin/products');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '保存商品失败');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+onMounted(() => {
+  initForm();
 });
 </script>
 
-<style scoped>
-.admin-page { display: flex; flex-direction: column; gap: 16px; }
-.form-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 0.8fr);
-  gap: 18px;
-}
+<template>
+  <div class="space-y-6">
+    <!-- 顶部栏 -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3">
+        <Button as-child variant="outline" size="icon" aria-label="返回商品列表">
+          <RouterLink to="/admin/products">
+            <ArrowLeft class="size-4" />
+          </RouterLink>
+        </Button>
+        <div>
+          <h1 class="font-serif text-2xl font-semibold tracking-tight text-foreground">
+            {{ isEditMode ? '编辑商品' : '新增商品' }}
+          </h1>
+          <p class="mt-0.5 text-sm text-muted-foreground">
+            {{ isEditMode ? `商品编号 #${editId}，修改后将实时同步至前台商品页` : '填写商品基础信息、品类专属规格参数与封面素材' }}
+          </p>
+        </div>
+      </div>
 
-.form-card,
-.preview-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 24px;
-  padding: 24px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
-}
+      <div class="flex items-center gap-2">
+        <Button as-child variant="outline" :disabled="submitting">
+          <RouterLink to="/admin/products">取消</RouterLink>
+        </Button>
+        <Button :disabled="loading || submitting" @click="handleSubmit">
+          <Loader2 v-if="submitting" class="size-4 animate-spin" />
+          <Save v-else class="size-4" />
+          <span>{{ submitting ? '保存中...' : isEditMode ? '保存修改' : '发布商品' }}</span>
+        </Button>
+      </div>
+    </div>
 
-.section-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.eyebrow { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: #15803d; }
-.section-head h3 { margin: 0; font-size: 24px; font-weight: 800; color: #0f172a; }
+    <div v-if="loading" class="grid gap-6 lg:grid-cols-12">
+      <div class="space-y-6 lg:col-span-8">
+        <Skeleton class="h-80 w-full rounded-xl" />
+        <Skeleton class="h-64 w-full rounded-xl" />
+      </div>
+      <div class="space-y-6 lg:col-span-4">
+        <Skeleton class="h-96 w-full rounded-xl" />
+      </div>
+    </div>
 
-.form-body { display: flex; flex-direction: column; gap: 16px; }
-.form-row { display: flex; flex-direction: column; gap: 6px; }
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.form-row label { font-size: 13px; font-weight: 700; color: #334155; }
-.required { color: #dc2626; }
+    <form v-else class="grid gap-6 lg:grid-cols-12" @submit.prevent="handleSubmit">
+      <!-- 左侧主表单区 -->
+      <div class="space-y-6 lg:col-span-8">
+        <!-- 基础信息 -->
+        <Card>
+          <CardHeader>
+            <CardTitle class="text-base font-semibold">基础信息</CardTitle>
+            <CardDescription>配置商品名称、归属品类、履约方式与价格库存</CardDescription>
+          </CardHeader>
+          <CardContent class="space-y-4">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="space-y-2 sm:col-span-2">
+                <Label for="product-name">商品名称 *</Label>
+                <Input
+                  id="product-name"
+                  v-model="form.name"
+                  placeholder="例如：女神异闻录 3 Reload 数字豪华版 Steam 激活码"
+                  required
+                />
+              </div>
 
-.input {
-  width: 100%;
-  padding: 11px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 14px;
-  font-size: 14px;
-  outline: none;
-  font-family: inherit;
-}
-.input:focus { border-color: #22c55e; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.12); }
-.textarea { resize: vertical; min-height: 148px; }
+              <div class="space-y-2 sm:col-span-2">
+                <Label for="product-subtitle">商品副标题</Label>
+                <Input
+                  id="product-subtitle"
+                  v-model="form.subtitle"
+                  placeholder="简短卖点描述，将展示在商品详情标题下方"
+                />
+              </div>
 
-.form-actions { display: flex; gap: 12px; margin-top: 8px; }
-.btn-primary,
-.btn-cancel {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 18px;
-  border-radius: 12px;
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 700;
-}
-.btn-primary { border: none; background: #16a34a; color: #fff; cursor: pointer; }
-.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-cancel { border: 1px solid #cbd5e1; color: #334155; background: #fff; }
+              <div class="space-y-2">
+                <Label>所属大类 *</Label>
+                <Select v-model="form.productType">
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择商品大类" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="GAME">游戏 (GAME)</SelectItem>
+                    <SelectItem value="ANIME">番剧 (ANIME)</SelectItem>
+                    <SelectItem value="MERCH">周边 (MERCH)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-.preview-box {
-  overflow: hidden;
-  border-radius: 22px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
-.preview-image {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  background: #e2e8f0;
-}
-.preview-copy { padding: 18px; }
-.preview-badge {
-  display: inline-flex;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #dcfce7;
-  color: #166534;
-  font-size: 12px;
-  font-weight: 700;
-}
-.preview-copy h4 { margin: 12px 0 0; font-size: 22px; color: #0f172a; }
-.preview-subtitle { margin: 8px 0 0; color: #64748b; line-height: 1.6; }
-.preview-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-}
-.preview-meta strong { font-size: 28px; color: #15803d; }
-.preview-meta span { color: #475569; font-size: 13px; }
-.preview-detail {
-  margin: 16px 0 0;
-  color: #475569;
-  line-height: 1.8;
-  white-space: pre-wrap;
-}
+              <div class="space-y-2">
+                <Label>二级分类 *</Label>
+                <Select v-model="form.categoryId">
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择二级分类" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem
+                      v-for="cat in availableCategories"
+                      :key="cat.id"
+                      :value="String(cat.id)"
+                    >
+                      {{ cat.name }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-@media (max-width: 1080px) {
-  .form-layout { grid-template-columns: 1fr; }
-}
+              <div class="space-y-2">
+                <Label>履约方式 *</Label>
+                <Select v-model="form.deliveryType">
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择履约方式" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DIGITAL">数字自动发码 (DIGITAL)</SelectItem>
+                    <SelectItem value="PHYSICAL">实体物流发货 (PHYSICAL)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-@media (max-width: 720px) {
-  .form-grid { grid-template-columns: 1fr; }
-  .section-head { flex-direction: column; }
-}
-</style>
+              <div class="space-y-2">
+                <Label for="product-ip">作品 / IP 系列</Label>
+                <Input
+                  id="product-ip"
+                  v-model="form.ipSeries"
+                  placeholder="例如：葬送的芙莉莲 / 孤独摇滚 / Fate"
+                />
+              </div>
+            </div>
+
+            <Separator />
+
+            <div class="grid gap-4 sm:grid-cols-3">
+              <div class="space-y-2">
+                <Label for="product-price">售价 (¥) *</Label>
+                <Input
+                  id="product-price"
+                  v-model="form.price"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  class="tabular-nums"
+                  required
+                />
+              </div>
+
+              <div class="space-y-2">
+                <Label for="product-original-price">原价 / 划线价 (¥)</Label>
+                <Input
+                  id="product-original-price"
+                  v-model="form.originalPrice"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="选填，高于售价时展示"
+                  class="tabular-nums"
+                />
+              </div>
+
+              <div class="space-y-2">
+                <Label for="product-stock">可售库存 *</Label>
+                <Input
+                  id="product-stock"
+                  v-model="form.stock"
+                  type="number"
+                  step="1"
+                  min="0"
+                  placeholder="100"
+                  class="tabular-nums"
+                  required
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- 品类专属动态参数 -->
+        <Card>
+          <CardHeader class="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle class="text-base font-semibold">品类专属规格参数</CardTitle>
+              <CardDescription>
+                根据当前大类动态展示规格字段，填写后将以结构化参数表呈现在前台详情页
+              </CardDescription>
+            </div>
+            <Badge variant="sakura">
+              {{ form.productType === 'GAME' ? '游戏规格' : form.productType === 'ANIME' ? '番剧规格' : '周边规格' }}
+            </Badge>
+          </CardHeader>
+          <CardContent>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div
+                v-for="field in currentSpecFields"
+                :key="field.key"
+                class="space-y-2"
+              >
+                <Label :for="`spec-${field.key}`">{{ field.label }}</Label>
+                <Input
+                  :id="`spec-${field.key}`"
+                  v-model="specMeta[field.key]"
+                  :placeholder="field.placeholder"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- 商品详情描述 -->
+        <Card>
+          <CardHeader>
+            <CardTitle class="text-base font-semibold">商品详情介绍</CardTitle>
+            <CardDescription>支持分段纯文本或图文要点说明，介绍版本特典、使用方式或包装规格</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              v-model="form.detail"
+              rows="8"
+              placeholder="输入商品详细介绍、激活说明或包装清单..."
+              class="min-h-44 leading-relaxed"
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <!-- 右侧图片与上架设置 -->
+      <div class="space-y-6 lg:col-span-4">
+        <!-- 封面图与图集 -->
+        <Card>
+          <CardHeader>
+            <CardTitle class="text-base font-semibold">封面与详情图集</CardTitle>
+            <CardDescription>支持本地上传图片至服务器，或直接粘贴已有图片路径 / URL</CardDescription>
+          </CardHeader>
+          <CardContent class="space-y-4">
+            <!-- 封面预览 -->
+            <div class="space-y-2">
+              <Label>商品主封面</Label>
+              <div
+                class="relative aspect-4/3 w-full overflow-hidden rounded-lg border border-border bg-muted"
+              >
+                <img
+                  v-if="form.mainImage"
+                  :src="resolveAssetUrl(form.mainImage)"
+                  alt="商品封面预览"
+                  class="size-full object-cover"
+                />
+                <div
+                  v-else
+                  class="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground"
+                >
+                  <ImagePlus class="size-7 opacity-60" />
+                  <span class="text-xs">暂未设置封面图</span>
+                </div>
+              </div>
+
+              <input
+                ref="coverFileInput"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                class="hidden"
+                @change="handleCoverFileChange"
+              />
+
+              <div class="flex gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="flex-1"
+                  :disabled="uploadingCover"
+                  @click="triggerCoverUpload"
+                >
+                  <Loader2 v-if="uploadingCover" class="size-4 animate-spin" />
+                  <Upload v-else class="size-4" />
+                  <span>{{ uploadingCover ? '上传中...' : '上传本地封面' }}</span>
+                </Button>
+                <Button
+                  v-if="form.mainImage"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  @click="form.mainImage = ''"
+                >
+                  清空
+                </Button>
+              </div>
+
+              <Input
+                v-model="form.mainImage"
+                placeholder="/images/... 或 https://..."
+                class="text-xs"
+              />
+            </div>
+
+            <Separator />
+
+            <!-- 详情图集 -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <Label>详情图集 ({{ form.images.length }})</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="h-7 px-2 text-xs text-primary"
+                  :disabled="uploadingGallery"
+                  @click="triggerGalleryUpload"
+                >
+                  <Loader2 v-if="uploadingGallery" class="size-3.5 animate-spin" />
+                  <Upload v-else class="size-3.5" />
+                  <span>上传追加</span>
+                </Button>
+                <input
+                  ref="galleryFileInput"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  class="hidden"
+                  @change="handleGalleryFileChange"
+                />
+              </div>
+
+              <div class="flex gap-2">
+                <Input
+                  v-model="newGalleryUrl"
+                  placeholder="粘贴图片路径或 URL..."
+                  class="text-xs"
+                  @keydown.enter.prevent="addGalleryUrl"
+                />
+                <Button type="button" variant="outline" size="icon" aria-label="添加图集地址" @click="addGalleryUrl">
+                  <Plus class="size-4" />
+                </Button>
+              </div>
+
+              <div v-if="form.images.length" class="grid grid-cols-3 gap-2">
+                <div
+                  v-for="(imgUrl, index) in form.images"
+                  :key="`${imgUrl}-${index}`"
+                  class="group relative aspect-square overflow-hidden rounded-md border border-border bg-muted"
+                >
+                  <img
+                    :src="resolveAssetUrl(imgUrl)"
+                    :alt="`详情图 ${index + 1}`"
+                    class="size-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    aria-label="移除图片"
+                    class="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-background/90 text-foreground shadow-xs transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                    @click="removeGalleryImage(index)"
+                  >
+                    <X class="size-3" />
+                  </button>
+                  <button
+                    v-if="imgUrl !== form.mainImage"
+                    type="button"
+                    class="absolute inset-x-0 bottom-0 bg-background/85 py-0.5 text-[11px] font-medium text-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                    @click="setAsCover(imgUrl)"
+                  >
+                    设为封面
+                  </button>
+                  <span
+                    v-else
+                    class="absolute inset-x-0 bottom-0 bg-primary/90 py-0.5 text-center text-[11px] font-medium text-primary-foreground"
+                  >
+                    主封面
+                  </span>
+                </div>
+              </div>
+              <p v-else class="text-xs text-muted-foreground">
+                未单独添加图集时，保存后将默认使用主封面作为展示图。
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- 发布与推荐设置 -->
+        <Card>
+          <CardHeader>
+            <CardTitle class="text-base font-semibold">发布与推荐设置</CardTitle>
+          </CardHeader>
+          <CardContent class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-medium text-foreground">立即上架销售</div>
+                <p class="text-xs text-muted-foreground">关闭后商品仅在后台可见，前台不展示</p>
+              </div>
+              <Switch v-model="form.onSale" aria-label="上架销售状态" />
+            </div>
+
+            <Separator />
+
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-medium text-foreground">设为首页精选</div>
+                <p class="text-xs text-muted-foreground">开启后将优先展示在首页精选推荐位</p>
+              </div>
+              <Switch v-model="form.isFeatured" aria-label="设为首页精选" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </form>
+  </div>
+</template>

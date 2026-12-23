@@ -1,37 +1,145 @@
 @import "tailwindcss";
 
-@theme {
-  --color-primary: #2e8a56;
-  --color-background-light: #f6f8f7;
-  --color-secondary: #ca8a04;
-  --color-panel: #f8fbf7;
-  --font-display: "Work Sans", "Noto Sans SC", sans-serif;
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #fdf6f8;
+  --foreground: #1e293b;
+  --card: rgba(255, 255, 255, 0.92);
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: #f4728d;
+  --primary-foreground: #ffffff;
+  --secondary: #ffe4ea;
+  --secondary-foreground: #9d3252;
+  --muted: #fff0f3;
+  --muted-foreground: #64748b;
+  --accent: #ffe4ea;
+  --accent-foreground: #c43d61;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 192, 203, 0.62);
+  --input: rgba(255, 168, 184, 0.58);
+  --ring: #ff8fa6;
+  --radius: 0.5rem;
+
+  --sakura-50: #fff5f7;
+  --sakura-100: #ffe4ea;
+  --sakura-200: #ffc0cb;
+  --sakura-300: #ffa8b8;
+  --sakura-400: #ff8fa6;
+  --sakura-500: #f4728d;
+  --sakura-600: #e05676;
+  --sakura-700: #c43d61;
+  --sakura-wash: #fff5f7;
+  --sakura-selection-bg: #ffe4ea;
+  --sakura-selection-text: #c43d61;
+  --sakura-scrollbar-thumb: rgba(244, 114, 141, 0.32);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #17131e;
+  --foreground: #f1f5f9;
+  --card: rgba(36, 27, 42, 0.92);
+  --card-foreground: #f1f5f9;
+  --popover: #241b2a;
+  --popover-foreground: #f1f5f9;
+  --primary: #ffa8c0;
+  --primary-foreground: #24121d;
+  --secondary: #33233a;
+  --secondary-foreground: #ffe4ea;
+  --muted: #261c2e;
+  --muted-foreground: #b8a3b2;
+  --accent: #43283b;
+  --accent-foreground: #ffc0cb;
+  --destructive: #fb7185;
+  --destructive-foreground: #24121d;
+  --border: rgba(255, 143, 180, 0.24);
+  --input: rgba(255, 143, 180, 0.3);
+  --ring: #ffc0cb;
+
+  --sakura-wash: #43283b;
+  --sakura-selection-bg: #65344e;
+  --sakura-selection-text: #fff5f7;
+  --sakura-scrollbar-thumb: rgba(255, 168, 192, 0.32);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
 }
 
 @layer base {
-  :root {
-    --ec-bg: #eef4ee;
-    --ec-surface: #ffffff;
-    --ec-surface-soft: #f7fbf6;
-    --ec-text: #163120;
-    --ec-text-light: #597165;
-    --ec-border: #d3e1d6;
-    --ec-primary: #2e8a56;
-    --ec-primary-strong: #19663b;
-    --ec-accent: #ca8a04;
-    --ec-shadow: 0 18px 40px rgba(19, 58, 36, 0.12);
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--border);
+    -webkit-tap-highlight-color: transparent;
   }
 
-  * {
-    box-sizing: border-box;
+  html {
+    scroll-behavior: smooth;
+    max-width: 100%;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    accent-color: var(--primary);
+    caret-color: var(--primary);
+    scrollbar-color: var(--sakura-scrollbar-thumb) transparent;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--color-background-light);
-    color: var(--ec-text);
-    font-family: var(--font-display);
+    max-width: 100%;
+    overflow-x: clip;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  #app {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
   }
 
   a {
@@ -39,201 +147,84 @@
     text-decoration: none;
   }
 
-  a,
   button,
-  [role="button"],
   input,
   select,
   textarea {
     font-family: inherit;
   }
 
+  img {
+    display: block;
+    max-width: 100%;
+  }
+
+  :focus {
+    outline: none;
+  }
+
   :focus-visible {
-    outline: 2px solid rgba(46, 138, 86, 0.55);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 
-  img {
-    display: block;
+  ::selection {
+    background-color: var(--sakura-selection-bg);
+    color: var(--sakura-selection-text);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--sakura-scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
   }
 }
 
-@layer components {
-  .page-shell {
-    @apply min-h-screen;
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
-  .page-main {
-    @apply mx-auto w-full max-w-7xl px-4 pb-10 pt-8 lg:px-6;
+  /** 温润樱花纸质微点阵背景 */
+  .bg-sakura-paper {
+    background-color: var(--background);
+    background-image: radial-gradient(rgba(196, 61, 97, 0.055) 1px, transparent 1px);
+    background-size: 20px 20px;
   }
 
-  .surface-card {
-    border: 1px solid var(--ec-border);
-    background: linear-gradient(180deg, #ffffff, var(--ec-surface-soft));
-    box-shadow: var(--ec-shadow);
-    @apply rounded-3xl;
+  .dark .bg-sakura-paper {
+    background-image: radial-gradient(rgba(242, 139, 168, 0.07) 1px, transparent 1px);
+    background-size: 20px 20px;
   }
 
-  .section-head {
-    @apply mb-4 flex flex-wrap items-end justify-between gap-3;
-  }
-
-  .section-title {
-    letter-spacing: 0.01em;
-    @apply text-2xl font-black text-slate-900;
-  }
-
-  .section-subtitle {
-    @apply text-sm text-slate-500;
-  }
-
-  .btn {
-    border: 1px solid transparent;
-    transition: all 0.2s ease;
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold;
-  }
-
-  .btn:disabled {
-    @apply cursor-not-allowed opacity-60;
-  }
-
-  .btn-primary {
-    background: linear-gradient(135deg, var(--ec-primary), #45a56d);
-    color: #f8fffb;
-    box-shadow: 0 10px 20px rgba(38, 122, 76, 0.25);
-  }
-
-  .btn-primary:hover {
-    background: linear-gradient(135deg, var(--ec-primary-strong), var(--ec-primary));
-    transform: translateY(-1px);
-  }
-
-  .btn-outline {
-    border-color: #a8c8b2;
-    background: rgba(255, 255, 255, 0.9);
-    color: var(--ec-primary-strong);
-  }
-
-  .btn-outline:hover {
-    border-color: var(--ec-primary);
-    background: #f2faf4;
-  }
-
-  .btn-soft {
-    background: #edf7f0;
-    color: var(--ec-primary-strong);
-  }
-
-  .btn-soft:hover {
-    background: #dff0e4;
-  }
-
-  .btn-danger {
-    border-color: #f1b2b2;
-    color: #b42318;
-    background: #fff6f6;
-  }
-
-  .btn-danger:hover {
-    background: #ffeaea;
-  }
-
-  .input-control,
-  .select-control,
-  .textarea-control {
-    border: 1px solid #c9dbcd;
-    background: #ffffff;
-    color: #1f3528;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    @apply w-full rounded-xl px-3.5 py-2.5 text-sm;
-  }
-
-  .input-control:focus,
-  .select-control:focus,
-  .textarea-control:focus {
-    outline: none;
-    border-color: #4a9b6d;
-    box-shadow: 0 0 0 4px rgba(74, 155, 109, 0.15);
-  }
-
-  .chip-tag {
-    @apply inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold;
-    border-color: #bbd6c3;
-    color: #28573d;
-    background: #f4fbf6;
-  }
-
-  .status-pill {
-    @apply rounded-full px-3 py-1 text-xs font-bold;
-  }
-
-  .empty-block {
-    @apply rounded-2xl border border-dashed border-slate-300 bg-white/80 p-7 text-center text-sm text-slate-500;
-  }
-
-  .product-grid {
-    @apply grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4;
-  }
-
-  .auth-shell {
-    @apply flex min-h-screen items-center justify-center px-4 py-8;
-  }
-
-  .auth-card {
-    border: 1px solid #cee0d2;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.98), rgba(242, 250, 244, 0.92));
-    box-shadow: 0 26px 50px rgba(36, 92, 59, 0.18);
-    @apply w-full max-w-md rounded-3xl p-8;
-  }
-
-  .animate-spin {
-    animation: spin 1s linear infinite;
-  }
-
-  .stagger-enter {
-    animation: riseIn 0.45s ease both;
-  }
-
-  .stagger-enter:nth-child(2) {
-    animation-delay: 0.06s;
-  }
-
-  .stagger-enter:nth-child(3) {
-    animation-delay: 0.12s;
-  }
-
-  .stagger-enter:nth-child(4) {
-    animation-delay: 0.18s;
-  }
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes riseIn {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  /** 容器查询友好型横向滚动表格区域 */
+  .responsive-table-region {
+    container-type: inline-size;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

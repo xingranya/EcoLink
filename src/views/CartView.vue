@@ -1,244 +1,555 @@
-<template>
-  <div class="flex-1 bg-background-light text-slate-900">
-    <main class="mx-auto max-w-7xl px-4 py-8">
-      <div class="mb-8 overflow-hidden rounded-2xl border border-primary/5 bg-white p-6 shadow-sm">
-        <div class="mx-auto flex max-w-2xl items-center justify-center">
-          <div class="flex flex-1 flex-col items-center gap-2">
-            <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white shadow-md shadow-primary/20">
-              <span class="material-symbols-outlined text-lg">check</span>
-            </div>
-            <span class="text-sm font-bold text-primary">查看购物车</span>
-          </div>
-          <div class="mb-6 h-[2px] flex-1 max-w-24 bg-gradient-to-r from-primary/40 to-slate-200"></div>
-          <div class="flex flex-1 flex-col items-center gap-2">
-            <div class="flex h-10 w-10 items-center justify-center rounded-full border-2 border-slate-200 bg-white text-sm font-bold text-slate-400">2</div>
-            <span class="text-sm font-medium text-slate-400">确认订单</span>
-          </div>
-          <div class="mb-6 h-[2px] flex-1 max-w-24 bg-slate-200"></div>
-          <div class="flex flex-1 flex-col items-center gap-2">
-            <div class="flex h-10 w-10 items-center justify-center rounded-full border-2 border-slate-200 bg-white text-sm font-bold text-slate-400">3</div>
-            <span class="text-sm font-medium text-slate-400">支付成功</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-8 lg:flex-row">
-        <section class="flex-grow space-y-4">
-          <div class="overflow-hidden rounded-xl border border-primary/5 bg-white shadow-sm">
-            <div class="flex items-center gap-4 border-b border-primary/5 bg-primary/5 p-4">
-              <input :checked="allSelected" class="h-5 w-5 rounded border-primary/30 text-primary focus:ring-primary" type="checkbox" aria-label="全选购物车商品" @change="toggleAll" />
-              <h2 class="text-lg font-bold">购物车 ({{ cart.items.length }}件商品)</h2>
-            </div>
-            <div class="divide-y divide-primary/5">
-              <article v-for="item in cart.items" :key="item.id" class="flex flex-wrap items-center gap-4 p-4 transition-colors hover:bg-primary/5 md:flex-nowrap">
-                <input v-model="selectedIds" :value="item.id" class="h-5 w-5 rounded border-primary/30 text-primary focus:ring-primary" type="checkbox" />
-                <div class="h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                  <img :src="item.productImage || fallbackImage" :alt="item.productName" class="h-full w-full object-cover" loading="lazy" />
-                </div>
-                <div class="flex-grow">
-                  <RouterLink :to="`/product/${item.productId}`" class="font-bold text-slate-900 hover:text-primary">{{ item.productName }}</RouterLink>
-                  <p class="text-sm text-slate-500">库存: {{ item.stock }}</p>
-                  <p class="mt-1 font-bold text-primary md:hidden">¥{{ Number(item.price).toFixed(2) }}</p>
-                </div>
-                <div class="hidden w-32 text-center md:block">
-                  <span class="text-sm text-slate-500">单价</span>
-                  <p class="font-medium">¥{{ Number(item.price).toFixed(2) }}</p>
-                </div>
-                <div class="flex items-center gap-1 rounded-full bg-slate-100 p-1">
-                  <button class="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white" @click="changeQty(item.id, item.quantity - 1)">
-                    <span class="material-symbols-outlined text-sm">remove</span>
-                  </button>
-                  <span class="w-8 text-center font-bold">{{ item.quantity }}</span>
-                  <button class="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white" @click="changeQty(item.id, item.quantity + 1)">
-                    <span class="material-symbols-outlined text-sm">add</span>
-                  </button>
-                </div>
-                <div class="hidden w-24 text-right md:block">
-                  <p class="text-lg font-bold text-orange-500">¥{{ Number(item.subtotal).toFixed(2) }}</p>
-                </div>
-                <button class="text-slate-400 transition-colors hover:text-red-500" @click="remove(item.id)">
-                  <span class="material-symbols-outlined">delete</span>
-                </button>
-              </article>
-            </div>
-            <p v-if="cart.items.length === 0" class="p-8 text-center text-sm text-slate-500">购物车为空</p>
-          </div>
-
-          <div class="mt-12" v-if="suggestProducts.length">
-            <h2 class="mb-6 flex items-center gap-2 text-xl font-bold">
-              <span class="material-symbols-outlined text-primary">recommend</span>
-              猜你喜欢
-            </h2>
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <article v-for="item in suggestProducts" :key="item.id" class="group cursor-pointer rounded-xl border border-primary/5 bg-white p-3 shadow-sm">
-                <RouterLink :to="`/product/${item.id}`" class="mb-3 block aspect-square overflow-hidden rounded-lg bg-slate-100">
-                  <img :src="item.mainImage || fallbackImage" :alt="item.name" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" />
-                </RouterLink>
-                <h4 class="mb-1 truncate text-sm font-bold">{{ item.name }}</h4>
-                <p class="font-bold text-orange-500">¥{{ Number(item.price).toFixed(2) }}</p>
-                <button class="mt-3 w-full rounded-full bg-primary/10 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-white" @click="addSuggest(item.id)">
-                  加入购物车
-                </button>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <aside class="w-full flex-shrink-0 lg:w-80">
-          <div class="sticky top-24 space-y-4">
-            <div class="rounded-2xl border border-primary/10 bg-white p-6 shadow-lg">
-              <h2 class="mb-6 text-xl font-black">订单摘要</h2>
-              <div class="mb-4 space-y-3">
-                <div class="flex justify-between text-sm text-slate-500">
-                  <span>商品小计</span>
-                  <span class="font-medium text-slate-700">¥{{ selectedTotal.toFixed(2) }}</span>
-                </div>
-                <div class="flex justify-between text-sm text-slate-500">
-                  <span>运费</span>
-                  <span class="font-bold text-primary">免运费</span>
-                </div>
-                <div class="flex justify-between text-sm text-slate-500">
-                  <span>优惠券减免</span>
-                  <span class="font-medium text-slate-700">- ¥0.00</span>
-                </div>
-              </div>
-
-              <div class="mb-4 flex gap-2">
-                <input type="text" placeholder="输入优惠码" class="input-control flex-1 !py-2 !text-xs" />
-                <button class="rounded-lg bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/20">应用</button>
-              </div>
-
-              <div class="mb-6 flex items-end justify-between border-t border-primary/10 pt-4">
-                <span class="text-lg font-bold">总计</span>
-                <div class="text-right">
-                  <p class="text-3xl font-black text-orange-500">¥{{ selectedTotal.toFixed(2) }}</p>
-                  <p class="text-xs text-slate-400">含税费约 ¥0.00</p>
-                </div>
-              </div>
-              <button
-                class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-emerald-500 py-4 font-bold text-white shadow-lg shadow-primary/30 transition-all hover:shadow-xl active:scale-[0.98]"
-                :disabled="loading"
-                @click="checkout"
-              >
-                <span>{{ loading ? '提交中...' : `去结算 (${selectedIds.length}件)` }}</span>
-                <span class="material-symbols-outlined">arrow_forward</span>
-              </button>
-            </div>
-
-            <div class="rounded-2xl border border-primary/5 bg-white p-4">
-              <div class="grid grid-cols-3 gap-3">
-                <div class="flex flex-col items-center gap-1">
-                  <span class="material-symbols-outlined text-primary">verified_user</span>
-                  <span class="text-[10px] font-semibold text-slate-500">安全支付</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                  <span class="material-symbols-outlined text-primary">autorenew</span>
-                  <span class="text-[10px] font-semibold text-slate-500">7天退货</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                  <span class="material-symbols-outlined text-primary">local_shipping</span>
-                  <span class="text-[10px] font-semibold text-slate-500">免费配送</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </main>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
-import { addressApi, cartApi, orderApi, productApi } from '@/api';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import {
+  ArrowRight,
+  KeyRound,
+  MapPin,
+  Minus,
+  Package,
+  Plus,
+  ShoppingBag,
+  Trash2,
+} from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { addressApi, orderApi, resolveAssetUrl } from '@/api';
 import { useCartStore } from '@/stores/cart';
 import { useToastStore } from '@/stores/toast';
-import type { ProductItem } from '@/types/api';
+import type { Address, CartItem, ProductType } from '@/types/api';
 
 const router = useRouter();
 const cart = useCartStore();
 const toast = useToastStore();
-const selectedIds = ref<number[]>([]);
-const loading = ref(false);
-const suggestProducts = ref<ProductItem[]>([]);
-const fallbackImage = 'https://images.unsplash.com/photo-1608797178974-15b35a64ede9?auto=format&fit=crop&w=1200&q=80';
 
-const selectedTotal = computed(() =>
-  cart.items.filter((item) => selectedIds.value.includes(item.id)).reduce((sum, item) => sum + Number(item.subtotal), 0),
+const pageLoading = ref(true);
+const selectedIds = ref<number[]>([]);
+const updatingItemId = ref<number | null>(null);
+const deletingItem = ref<CartItem | null>(null);
+
+const addresses = ref<Address[]>([]);
+const selectedAddressId = ref<number | null>(null);
+const submittingOrder = ref(false);
+
+const addressDialogOpen = ref(false);
+const savingAddress = ref(false);
+const addressForm = reactive({
+  receiverName: '',
+  receiverPhone: '',
+  detail: '',
+  isDefault: true,
+});
+
+function productTypeLabel(type: ProductType) {
+  switch (type) {
+    case 'GAME':
+      return '游戏';
+    case 'ANIME':
+      return '番剧';
+    default:
+      return '周边';
+  }
+}
+
+const selectedItems = computed(() =>
+  cart.items.filter((item) => selectedIds.value.includes(item.id)),
 );
 
-const allSelected = computed(() => cart.items.length > 0 && selectedIds.value.length === cart.items.length);
+const allSelected = computed(() => {
+  if (cart.items.length === 0) return false;
+  return selectedIds.value.length === cart.items.length;
+});
 
-async function reload() {
-  await cart.reload();
-  selectedIds.value = cart.items.map((item) => item.id);
-}
+const selectedTotalAmount = computed(() =>
+  selectedItems.value.reduce((sum, item) => sum + Number(item.subtotal), 0),
+);
 
-function toggleAll() {
-  selectedIds.value = allSelected.value ? [] : cart.items.map((item) => item.id);
-}
+const selectedTotalQty = computed(() =>
+  selectedItems.value.reduce((sum, item) => sum + item.quantity, 0),
+);
 
-async function changeQty(itemId: number, qty: number) {
-  if (qty < 1) return;
-  try {
-    await cartApi.update(itemId, { quantity: qty });
-    await reload();
-  } catch (error) {
-    toast.error((error as Error).message);
+const selectedHasPhysical = computed(() =>
+  selectedItems.value.some((item) => item.deliveryType === 'PHYSICAL'),
+);
+
+const selectedHasDigital = computed(() =>
+  selectedItems.value.some((item) => item.deliveryType === 'DIGITAL'),
+);
+
+function toggleSelectAll(checked: boolean | 'indeterminate') {
+  if (checked === true) {
+    selectedIds.value = cart.items.map((item) => item.id);
+  } else {
+    selectedIds.value = [];
   }
 }
 
-async function remove(itemId: number) {
-  try {
-    await cartApi.remove(itemId);
-    await reload();
-  } catch (error) {
-    toast.error((error as Error).message);
+function toggleSelectItem(itemId: number, checked: boolean | 'indeterminate') {
+  if (checked === true) {
+    if (!selectedIds.value.includes(itemId)) {
+      selectedIds.value = [...selectedIds.value, itemId];
+    }
+  } else {
+    selectedIds.value = selectedIds.value.filter((id) => id !== itemId);
   }
 }
 
-async function addSuggest(productId: number) {
+async function handleQuantityChange(item: CartItem, nextQty: number) {
+  if (nextQty < 1 || nextQty > item.stock) return;
+  updatingItemId.value = item.id;
   try {
-    await cartApi.add({ productId, quantity: 1 });
-    await reload();
-    toast.success('已加入购物车');
-  } catch (error) {
-    toast.error((error as Error).message);
+    await cart.updateQuantity(item.id, nextQty);
+  } catch (err: any) {
+    toast.error(err?.message || '修改数量失败');
+  } finally {
+    updatingItemId.value = null;
   }
 }
 
-async function checkout() {
-  if (selectedIds.value.length === 0) {
-    toast.info('请选择要下单的商品');
+async function confirmRemoveItem() {
+  if (!deletingItem.value) return;
+  const target = deletingItem.value;
+  deletingItem.value = null;
+  try {
+    await cart.removeItem(target.id);
+    selectedIds.value = selectedIds.value.filter((id) => id !== target.id);
+    toast.info(`已移出「${target.productName}」`);
+  } catch (err: any) {
+    toast.error(err?.message || '删除商品失败');
+  }
+}
+
+async function loadAddresses() {
+  try {
+    const list = await addressApi.list();
+    addresses.value = list;
+    if (list.length > 0) {
+      const def = list.find((a) => a.isDefault) || list[0];
+      if (!selectedAddressId.value || !list.some((a) => a.id === selectedAddressId.value)) {
+        selectedAddressId.value = def.id;
+      }
+    } else {
+      selectedAddressId.value = null;
+    }
+  } catch {
+    addresses.value = [];
+  }
+}
+
+function openCreateAddress() {
+  addressForm.receiverName = '';
+  addressForm.receiverPhone = '';
+  addressForm.detail = '';
+  addressForm.isDefault = addresses.value.length === 0;
+  addressDialogOpen.value = true;
+}
+
+async function handleSaveAddress() {
+  if (!addressForm.receiverName.trim() || !addressForm.receiverPhone.trim() || !addressForm.detail.trim()) {
+    toast.warning('请完整填写收货人、手机号和详细地址');
     return;
   }
-  loading.value = true;
+  savingAddress.value = true;
   try {
-    const addresses = await addressApi.list();
-    const address = addresses.find((item) => item.isDefault) || addresses[0];
-    if (!address) {
-      toast.info('请先添加收货地址，添加后将自动跳回结算');
-      router.push({ name: 'profile', query: { tab: 'address', redirect: '/cart' } });
-      return;
-    }
-    const order = await orderApi.create({ addressId: address.id, cartItemIds: selectedIds.value });
-    await reload();
-    toast.success('订单创建成功，正在前往支付');
-    router.push(`/payment/${order.id}`);
-  } catch (error) {
-    toast.error((error as Error).message);
+    const created = await addressApi.create({
+      receiverName: addressForm.receiverName.trim(),
+      receiverPhone: addressForm.receiverPhone.trim(),
+      detail: addressForm.detail.trim(),
+      isDefault: addressForm.isDefault,
+    });
+    await loadAddresses();
+    selectedAddressId.value = created.id;
+    addressDialogOpen.value = false;
+    toast.success('已新增收货地址');
+  } catch (err: any) {
+    toast.error(err?.message || '保存收货地址失败');
   } finally {
-    loading.value = false;
+    savingAddress.value = false;
   }
 }
 
-onMounted(async () => {
+async function handleCheckout() {
+  if (selectedItems.value.length === 0) {
+    toast.warning('请先勾选需要结算的商品');
+    return;
+  }
+  if (selectedHasPhysical.value && !selectedAddressId.value) {
+    toast.warning('所选商品包含实体周边，请先选择或新增收货地址');
+    return;
+  }
+
+  submittingOrder.value = true;
   try {
-    await reload();
-    suggestProducts.value = await productApi.list({ page: 1, size: 4, sort: 'latest' }).then((res) => res.list);
-  } catch (error) {
-    toast.error((error as Error).message);
+    const order = await orderApi.create({
+      addressId: selectedHasPhysical.value ? selectedAddressId.value : null,
+      cartItemIds: selectedItems.value.map((i) => i.id),
+    });
+    await cart.reload();
+    toast.success('订单已生成，请完成支付');
+    router.push(`/payment/${order.id}`);
+  } catch (err: any) {
+    toast.error(err?.message || '提交订单失败');
+  } finally {
+    submittingOrder.value = false;
+  }
+}
+
+watch(
+  () => cart.items,
+  (list) => {
+    const validIds = new Set(list.map((i) => i.id));
+    selectedIds.value = selectedIds.value.filter((id) => validIds.has(id));
+  },
+);
+
+onMounted(async () => {
+  pageLoading.value = true;
+  try {
+    await Promise.all([cart.reload(), loadAddresses()]);
+    selectedIds.value = cart.items.map((item) => item.id);
+  } catch (err: any) {
+    toast.error(err?.message || '购物车加载失败');
+  } finally {
+    pageLoading.value = false;
   }
 });
 </script>
+
+<template>
+  <div class="bg-sakura-paper flex-1">
+    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+      <!-- 标题栏 -->
+      <div class="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-4">
+        <div class="flex flex-col gap-1">
+          <h1 class="font-serif text-2xl font-semibold text-foreground sm:text-3xl">购物车</h1>
+          <p class="text-sm text-muted-foreground tabular-nums">
+            共 {{ cart.items.length }} 种作品，已勾选 {{ selectedItems.length }} 种（{{ selectedTotalQty }} 件）
+          </p>
+        </div>
+        <RouterLink to="/search">
+          <Button variant="outline" size="sm">继续浏览馆藏</Button>
+        </RouterLink>
+      </div>
+
+      <!-- 加载骨架 -->
+      <div v-if="pageLoading" class="grid gap-6 lg:grid-cols-12">
+        <div class="flex flex-col gap-3 lg:col-span-8">
+          <Skeleton v-for="i in 3" :key="i" class="h-28 w-full rounded-xl" />
+        </div>
+        <div class="lg:col-span-4">
+          <Skeleton class="h-72 w-full rounded-xl" />
+        </div>
+      </div>
+
+      <!-- 空购物车 -->
+      <div
+        v-else-if="cart.items.length === 0"
+        class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card/85 px-6 py-20 text-center"
+      >
+        <ShoppingBag class="size-10 text-muted-foreground/70" />
+        <div class="flex flex-col gap-1">
+          <p class="font-serif text-xl font-semibold text-foreground">购物车还是空的</p>
+          <p class="text-sm text-muted-foreground">去挑选心仪的正版游戏、蓝光番剧或官方手办吧</p>
+        </div>
+        <Button class="mt-2 gap-1.5" @click="router.push('/search')">
+          <span>逛逛全部馆藏</span>
+          <ArrowRight class="size-4" />
+        </Button>
+      </div>
+
+      <!-- 购物车主体 -->
+      <div v-else class="grid items-start gap-6 lg:grid-cols-12">
+        <!-- 左侧商品清单 -->
+        <div class="flex flex-col gap-3 lg:col-span-8">
+          <div class="flex items-center justify-between rounded-xl border border-border/80 bg-card px-4 py-3">
+            <label class="flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer select-none">
+              <Checkbox :checked="allSelected" @update:checked="toggleSelectAll" />
+              <span>全选当前商品</span>
+            </label>
+            <span class="text-xs text-muted-foreground tabular-nums">
+              已选 {{ selectedTotalQty }} 件
+            </span>
+          </div>
+
+          <Card
+            v-for="item in cart.items"
+            :key="item.id"
+            class="border-border/85 bg-card/95"
+          >
+            <CardContent class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+              <div class="flex items-center gap-3 sm:flex-1 min-w-0">
+                <Checkbox
+                  :checked="selectedIds.includes(item.id)"
+                  @update:checked="(val) => toggleSelectItem(item.id, val)"
+                />
+
+                <RouterLink :to="`/product/${item.productId}`" class="shrink-0 overflow-hidden rounded-lg border border-border/70 bg-muted">
+                  <img
+                    :src="resolveAssetUrl(item.productImage)"
+                    :alt="item.productName"
+                    class="h-20 w-28 object-cover"
+                  />
+                </RouterLink>
+
+                <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="secondary" class="text-[11px]">{{ productTypeLabel(item.productType) }}</Badge>
+                    <Badge variant="outline" class="gap-1 border-primary/30 text-[11px] text-primary">
+                      <KeyRound v-if="item.deliveryType === 'DIGITAL'" class="size-3" />
+                      <Package v-else class="size-3" />
+                      <span>{{ item.deliveryType === 'DIGITAL' ? '数字发码' : '实体包邮' }}</span>
+                    </Badge>
+                    <span class="text-xs text-muted-foreground truncate">{{ item.ipSeries }}</span>
+                  </div>
+
+                  <RouterLink
+                    :to="`/product/${item.productId}`"
+                    class="line-clamp-1 font-medium text-sm text-foreground hover:text-primary transition-colors"
+                  >
+                    {{ item.productName }}
+                  </RouterLink>
+
+                  <div class="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+                    <span>单价 ¥{{ Number(item.price).toFixed(2) }}</span>
+                    <span>库存 {{ item.stock }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 数量与小计 -->
+              <div class="flex items-center justify-between gap-4 border-t border-border/60 pt-3 sm:border-t-0 sm:pt-0">
+                <div class="inline-flex items-center rounded-lg border border-border bg-background">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="size-8 rounded-r-none"
+                    :disabled="item.quantity <= 1 || updatingItemId === item.id"
+                    aria-label="减少数量"
+                    @click="handleQuantityChange(item, item.quantity - 1)"
+                  >
+                    <Minus class="size-3.5" />
+                  </Button>
+                  <span class="w-9 text-center text-sm font-medium tabular-nums">{{ item.quantity }}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="size-8 rounded-l-none"
+                    :disabled="item.quantity >= item.stock || updatingItemId === item.id"
+                    aria-label="增加数量"
+                    @click="handleQuantityChange(item, item.quantity + 1)"
+                  >
+                    <Plus class="size-3.5" />
+                  </Button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                  <span class="min-w-20 text-right text-base font-semibold text-primary tabular-nums">
+                    ¥{{ Number(item.subtotal).toFixed(2) }}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="size-8 text-muted-foreground hover:text-destructive"
+                    aria-label="移除该商品"
+                    @click="deletingItem = item"
+                  >
+                    <Trash2 class="size-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <!-- 右侧结算栏 -->
+        <Card class="border-border/85 bg-card lg:col-span-4 lg:sticky lg:top-20">
+          <CardHeader class="pb-3">
+            <CardTitle class="font-serif text-lg">结算确认</CardTitle>
+          </CardHeader>
+          <CardContent class="flex flex-col gap-5">
+            <!-- 智能履约 / 地址区 -->
+            <div v-if="selectedItems.length === 0" class="rounded-xl bg-muted/60 p-4 text-xs text-muted-foreground">
+              请在左侧勾选至少一件商品以计算结算金额与履约方式。
+            </div>
+
+            <div
+              v-else-if="!selectedHasPhysical"
+              class="flex items-start gap-3 rounded-xl border border-primary/25 bg-secondary/50 p-4 text-xs leading-relaxed text-foreground"
+            >
+              <KeyRound class="mt-0.5 size-4 shrink-0 text-primary" />
+              <div class="flex flex-col gap-1">
+                <span class="font-medium text-foreground">数字自动发码交付</span>
+                <span class="text-muted-foreground">
+                  当前所选均为数字商品，支付后将自动发放激活码，无需填写快递地址。
+                </span>
+              </div>
+            </div>
+
+            <div v-else class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <MapPin class="size-4 text-primary" />
+                  <span>收货地址</span>
+                </span>
+                <Button variant="link" size="sm" class="h-auto p-0 text-xs" @click="openCreateAddress">
+                  + 新增地址
+                </Button>
+              </div>
+
+              <div
+                v-if="selectedHasDigital"
+                class="rounded-lg bg-secondary/50 px-3 py-2 text-xs text-muted-foreground"
+              >
+                当前订单为混合履约：数字商品支付后自动发码，实体商品寄往所选地址。
+              </div>
+
+              <div v-if="addresses.length === 0" class="flex flex-col gap-2 rounded-xl border border-dashed border-border p-4 text-center">
+                <p class="text-xs text-muted-foreground">尚未添加收货地址</p>
+                <Button variant="outline" size="sm" @click="openCreateAddress">立即添加收货地址</Button>
+              </div>
+
+              <div v-else class="flex flex-col gap-2">
+                <button
+                  v-for="addr in addresses"
+                  :key="addr.id"
+                  type="button"
+                  class="flex flex-col gap-1 rounded-xl border p-3 text-left transition-colors cursor-pointer"
+                  :class="
+                    selectedAddressId === addr.id
+                      ? 'border-primary bg-secondary/45'
+                      : 'border-border/80 bg-background/60 hover:border-primary/40'
+                  "
+                  @click="selectedAddressId = addr.id"
+                >
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-foreground">{{ addr.receiverName }}</span>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-muted-foreground tabular-nums">{{ addr.receiverPhone }}</span>
+                      <Badge v-if="addr.isDefault" variant="sakura" class="px-1.5 py-0 text-[10px]">默认</Badge>
+                    </div>
+                  </div>
+                  <p class="text-xs leading-relaxed text-muted-foreground">{{ addr.detail }}</p>
+                </button>
+              </div>
+            </div>
+
+            <Separator />
+
+            <!-- 金额汇总 -->
+            <div class="flex flex-col gap-2 text-sm">
+              <div class="flex items-center justify-between text-muted-foreground">
+                <span>已选商品数量</span>
+                <span class="tabular-nums">{{ selectedTotalQty }} 件</span>
+              </div>
+              <div class="flex items-center justify-between text-muted-foreground">
+                <span>运费</span>
+                <span>{{ selectedHasPhysical ? '实体包邮 ¥0.00' : '数字发码免运费' }}</span>
+              </div>
+              <div class="flex items-baseline justify-between pt-2">
+                <span class="font-medium text-foreground">应付总额</span>
+                <span class="font-serif text-2xl font-semibold text-primary tabular-nums">
+                  ¥{{ selectedTotalAmount.toFixed(2) }}
+                </span>
+              </div>
+            </div>
+
+            <Button
+              size="lg"
+              class="w-full gap-2"
+              :disabled="selectedItems.length === 0 || submittingOrder"
+              @click="handleCheckout"
+            >
+              <span>{{ submittingOrder ? '正在生成订单...' : '提交订单' }}</span>
+              <ArrowRight class="size-4" />
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+
+    <!-- 新增收货地址弹窗 -->
+    <Dialog v-model:open="addressDialogOpen">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle class="font-serif">新增收货地址</DialogTitle>
+          <DialogDescription>填写用于接收正版实体周边与蓝光盒装的快递信息。</DialogDescription>
+        </DialogHeader>
+
+        <form class="flex flex-col gap-4 pt-2" @submit.prevent="handleSaveAddress">
+          <div class="flex flex-col gap-1.5">
+            <Label for="cart-addr-name">收货人姓名</Label>
+            <Input id="cart-addr-name" v-model="addressForm.receiverName" placeholder="请输入收货人姓名" required />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <Label for="cart-addr-phone">联系电话</Label>
+            <Input id="cart-addr-phone" v-model="addressForm.receiverPhone" placeholder="请输入 11 位手机号" required />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <Label for="cart-addr-detail">详细收货地址</Label>
+            <Input
+              id="cart-addr-detail"
+              v-model="addressForm.detail"
+              placeholder="省市区、街道门牌号或校内驿站地址"
+              required
+            />
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg border border-border/80 bg-muted/40 px-3 py-2.5">
+            <Label for="cart-addr-default" class="text-sm font-normal">设为默认收货地址</Label>
+            <Switch id="cart-addr-default" v-model:checked="addressForm.isDefault" />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" @click="addressDialogOpen = false">取消</Button>
+            <Button type="submit" :disabled="savingAddress">
+              {{ savingAddress ? '保存中...' : '保存并选用' }}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+
+    <!-- 删除商品二次确认 -->
+    <AlertDialog :open="Boolean(deletingItem)" @update:open="(val) => { if (!val) deletingItem = null; }">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle class="font-serif">移出购物车</AlertDialogTitle>
+          <AlertDialogDescription>
+            确定要将「{{ deletingItem?.productName }}」从购物车中移除吗？
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>保留</AlertDialogCancel>
+          <AlertDialogAction @click="confirmRemoveItem">确认移出</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </div>
+</template>

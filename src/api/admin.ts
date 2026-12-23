@@ -1,92 +1,145 @@
 import http from './http';
+import type {
+  AdminCategoryUpsertPayload,
+  AdminDashboardStats,
+  AdminPageResult,
+  AdminProductUpsertPayload,
+  AdminUserItem,
+  Category,
+  DeliveryMode,
+  OrderData,
+  OrderStatus,
+  ProductDetail,
+  ProductItem,
+  ProductReviewItem,
+  ProductStatus,
+  ProductType,
+  UploadImageResult,
+  UserRole,
+  UserStatus,
+} from '@/types/api';
 
-export interface AdminDashboardStats {
-  productCount: number;
-  orderCount: number;
-  userCount: number;
-  categoryCount: number;
-  onSaleProductCount: number;
-  offSaleProductCount: number;
-  lowStockProductCount: number;
-  unpaidOrderCount: number;
-  paidOrderCount: number;
-  shippedOrderCount: number;
-  completedOrderCount: number;
-  revenueAmount: number;
-  recentOrders: Array<{
-    id: number;
-    orderNo: string;
-    status: string;
-    receiverName: string;
-    totalAmount: number;
-    createdAt: string;
-  }>;
-  hotProducts: Array<{
-    id: number;
-    name: string;
-    sales: number;
-    stock: number;
-    status: string;
-    mainImage?: string;
-  }>;
-}
+export type { AdminDashboardStats };
 
-/** 后台管理 API */
+/** 樱绘阁后台管理 API */
 export const adminApi = {
-  /** 仪表盘统计 */
+  /** 仪表盘统计与趋势图表数据 */
   dashboard() {
     return http.get<AdminDashboardStats>('/admin/dashboard');
   },
 
-  /** 分类列表 */
+  /** 分类管理 */
   categoryList() {
-    return http.get<{ id: number; name: string; sort: number; enabled: boolean }[]>('/admin/categories');
+    return http.get<Category[]>('/admin/categories');
   },
-  categoryCreate(data: { name: string; sort?: number; enabled?: boolean }) {
-    return http.post('/admin/categories', data);
+  categoryCreate(data: AdminCategoryUpsertPayload) {
+    return http.post<Category>('/admin/categories', data);
   },
-  categoryUpdate(id: number, data: { name: string; sort?: number; enabled?: boolean }) {
-    return http.put(`/admin/categories/${id}`, data);
+  categoryUpdate(id: number, data: AdminCategoryUpsertPayload) {
+    return http.put<Category>(`/admin/categories/${id}`, data);
   },
   categoryDelete(id: number) {
-    return http.delete(`/admin/categories/${id}`);
+    return http.delete<void>(`/admin/categories/${id}`);
   },
 
-  /** 商品列表 */
-  productList(params: { page?: number; size?: number; keyword?: string; categoryId?: number; status?: string }) {
-    return http.get<{
-      content: any[];
-      totalElements: number;
-      totalPages: number;
-      number: number;
-    }>('/admin/products', params);
+  /** 商品管理 */
+  productList(
+    params: {
+      page?: number;
+      size?: number;
+      keyword?: string;
+      productType?: ProductType | string;
+      categoryId?: number;
+      status?: ProductStatus | string;
+    } = {},
+  ) {
+    return http.get<AdminPageResult<ProductItem>>('/admin/products', params);
   },
   productDetail(id: number) {
-    return http.get<any>(`/admin/products/${id}`);
+    return http.get<ProductDetail>(`/admin/products/${id}`);
   },
-  productCreate(data: any) {
-    return http.post('/admin/products', data);
+  productCreate(data: AdminProductUpsertPayload) {
+    return http.post<ProductItem>('/admin/products', data);
   },
-  productUpdate(id: number, data: any) {
-    return http.put(`/admin/products/${id}`, data);
+  productUpdate(id: number, data: AdminProductUpsertPayload) {
+    return http.put<ProductItem>(`/admin/products/${id}`, data);
+  },
+  productToggleStatus(id: number, status?: ProductStatus) {
+    return http.patch<ProductItem>(
+      `/admin/products/${id}/status`,
+      status ? { status } : {},
+    );
+  },
+  productToggleFeatured(id: number, isFeatured?: boolean) {
+    return http.patch<ProductItem>(
+      `/admin/products/${id}/featured`,
+      typeof isFeatured === 'boolean' ? { isFeatured } : {},
+    );
   },
   productDelete(id: number) {
-    return http.delete(`/admin/products/${id}`);
+    return http.delete<void>(`/admin/products/${id}`);
   },
 
-  /** 订单列表 */
-  orderList(params: { page?: number; size?: number; orderNo?: string; status?: string }) {
-    return http.get<{
-      content: any[];
-      totalElements: number;
-      totalPages: number;
-      number: number;
-    }>('/admin/orders', params);
+  /** 订单管理 */
+  orderList(
+    params: {
+      page?: number;
+      size?: number;
+      orderNo?: string;
+      status?: OrderStatus | string;
+      deliveryMode?: DeliveryMode | string;
+    } = {},
+  ) {
+    return http.get<AdminPageResult<OrderData>>('/admin/orders', params);
   },
   orderDetail(id: number) {
-    return http.get<{ order: any; items: any[] }>(`/admin/orders/${id}`);
+    return http.get<OrderData>(`/admin/orders/${id}`);
   },
-  orderUpdateStatus(id: number, status: string) {
-    return http.put(`/admin/orders/${id}/status`, { status });
+  orderShip(id: number, data: { trackingCompany: string; trackingNo: string }) {
+    return http.put<OrderData>(`/admin/orders/${id}/ship`, data);
+  },
+  orderUpdateStatus(id: number, status: OrderStatus | string) {
+    return http.put<OrderData>(`/admin/orders/${id}/status`, { status });
+  },
+
+  /** 用户管理 */
+  userList(
+    params: {
+      page?: number;
+      size?: number;
+      keyword?: string;
+      role?: UserRole | string;
+      status?: UserStatus | string;
+    } = {},
+  ) {
+    return http.get<AdminPageResult<AdminUserItem>>('/admin/users', params);
+  },
+  userUpdateStatus(id: number, status: UserStatus) {
+    return http.put<AdminUserItem>(`/admin/users/${id}/status`, { status });
+  },
+  userUpdateRole(id: number, role: UserRole) {
+    return http.put<AdminUserItem>(`/admin/users/${id}/role`, { role });
+  },
+
+  /** 评价管理 */
+  reviewList(
+    params: {
+      page?: number;
+      size?: number;
+      keyword?: string;
+      rating?: number;
+    } = {},
+  ) {
+    return http.get<AdminPageResult<ProductReviewItem>>('/admin/reviews', params);
+  },
+  reviewDelete(id: number) {
+    return http.delete<void>(`/admin/reviews/${id}`);
+  },
+
+  /** 商品图片上传 */
+  uploadImage(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return http.upload<UploadImageResult>('/admin/upload', formData);
   },
 };

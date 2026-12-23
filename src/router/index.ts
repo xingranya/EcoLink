@@ -3,8 +3,11 @@ import { useAuthStore } from '@/stores/auth';
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior() {
+    return { top: 0 };
+  },
   routes: [
-    // === C端路由 ===
+    // === C 端商城路由 ===
     { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
     { path: '/search', name: 'search', component: () => import('@/views/SearchView.vue') },
     { path: '/product/:id', name: 'product', component: () => import('@/views/ProductDetailView.vue') },
@@ -15,7 +18,7 @@ const router = createRouter({
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
     { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue') },
 
-    // === 后台管理路由 ===
+    // === B 端管理后台路由 ===
     {
       path: '/admin',
       component: () => import('@/layouts/AdminLayout.vue'),
@@ -28,14 +31,16 @@ const router = createRouter({
         { path: 'products/:id/edit', name: 'admin-product-edit', component: () => import('@/views/admin/ProductForm.vue') },
         { path: 'categories', name: 'admin-categories', component: () => import('@/views/admin/CategoryList.vue') },
         { path: 'orders', name: 'admin-orders', component: () => import('@/views/admin/OrderList.vue') },
+        { path: 'users', name: 'admin-users', component: () => import('@/views/admin/UserList.vue') },
+        { path: 'reviews', name: 'admin-reviews', component: () => import('@/views/admin/ReviewList.vue') },
       ],
     },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 });
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
-  // 已登录但未获取用户信息时自动刷新
   if (auth.isLogin && !auth.user) {
     try {
       await auth.fetchMe();
@@ -43,15 +48,12 @@ router.beforeEach(async (to) => {
       auth.clearSession();
     }
   }
-  // 需要登录
   if (to.meta.requiresAuth && !auth.isLogin) {
     return { name: 'login', query: { redirect: to.fullPath } };
   }
-  // 需要管理员权限
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: 'home' };
   }
-  // 已登录用户不允许访问登录/注册
   if ((to.name === 'login' || to.name === 'register') && auth.isLogin) {
     return { name: 'home' };
   }

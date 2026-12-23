@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { UserMe } from '@/types/api';
+import type { RegisterPayload, UpdateProfilePayload, UserMe } from '@/types/api';
 import { authApi } from '@/api';
+import { clearStoredToken, getStoredToken, setStoredToken } from '@/api/http';
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref(localStorage.getItem('ecolink_token') || '');
+  const token = ref<string>(getStoredToken());
   const user = ref<UserMe | null>(null);
 
   const isLogin = computed(() => Boolean(token.value));
@@ -13,28 +14,38 @@ export const useAuthStore = defineStore('auth', () => {
   function setSession(newToken: string, newUser: UserMe) {
     token.value = newToken;
     user.value = newUser;
-    localStorage.setItem('ecolink_token', newToken);
+    setStoredToken(newToken);
   }
 
   function clearSession() {
     token.value = '';
     user.value = null;
-    localStorage.removeItem('ecolink_token');
+    clearStoredToken();
   }
 
   async function login(username: string, password: string) {
     const result = await authApi.login({ username, password });
     setSession(result.token, result.user);
+    return result.user;
   }
 
-  async function register(payload: { username: string; password: string; nickname: string; phone?: string }) {
+  async function register(payload: RegisterPayload) {
     const result = await authApi.register(payload);
     setSession(result.token, result.user);
+    return result.user;
   }
 
   async function fetchMe() {
-    if (!token.value) return;
-    user.value = await authApi.me();
+    if (!token.value) return null;
+    const me = await authApi.me();
+    user.value = me;
+    return me;
+  }
+
+  async function updateProfile(payload: UpdateProfilePayload) {
+    const updated = await authApi.updateProfile(payload);
+    user.value = updated;
+    return updated;
   }
 
   return {
@@ -45,6 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     register,
     fetchMe,
+    updateProfile,
     clearSession,
     setSession,
   };

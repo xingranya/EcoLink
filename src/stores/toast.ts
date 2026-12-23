@@ -1,48 +1,58 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { toast } from 'vue-sonner';
 
-export type ToastType = 'success' | 'error' | 'info';
-
-export interface ToastItem {
-  id: number;
-  type: ToastType;
-  message: string;
-  duration: number;
-}
-
-let sequence = 1;
+export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 export const useToastStore = defineStore('toast', () => {
-  const items = ref<ToastItem[]>([]);
+  function show(message: string, type: ToastType = 'info', duration?: number) {
+    const options = duration ? { duration } : undefined;
+    switch (type) {
+      case 'success':
+        toast.success(message, options);
+        break;
+      case 'error':
+        toast.error(message, options);
+        break;
+      case 'warning':
+        toast.warning(message, options);
+        break;
+      default:
+        toast.info(message, options);
+        break;
+    }
+  }
 
-  function push(type: ToastType, message: string, duration = 2600) {
-    const id = sequence++;
-    items.value.push({ id, type, message, duration });
-    window.setTimeout(() => remove(id), duration);
+  function push(type: ToastType, message: string, duration?: number) {
+    show(message, type, duration);
   }
 
   function success(message: string, duration?: number) {
-    push('success', message, duration);
+    show(message, 'success', duration);
   }
 
-  function error(message: string, duration = 3200) {
-    push('error', message, duration);
+  function error(message: string, duration = 3500) {
+    show(message, 'error', duration);
   }
 
   function info(message: string, duration?: number) {
-    push('info', message, duration);
+    show(message, 'info', duration);
   }
 
-  function remove(id: number) {
-    items.value = items.value.filter((item) => item.id !== id);
+  function warning(message: string, duration?: number) {
+    show(message, 'warning', duration);
+  }
+
+  function dismiss(id?: string | number) {
+    toast.dismiss(id);
   }
 
   return {
-    items,
+    show,
     push,
     success,
     error,
     info,
-    remove,
+    warning,
+    dismiss,
   };
 });
